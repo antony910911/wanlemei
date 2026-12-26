@@ -6,6 +6,11 @@
 <meta name="description" content="大螢幕配手機的聚會遊戲。掃碼入座，手機就是搖桿。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#f4f3f0">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="玩了沒">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Oswald:wght@600&display=swap" rel="stylesheet">
 <style>
@@ -74,7 +79,6 @@ svg.ch{display:block;width:100%;height:auto;overflow:visible}
 #how ol{list-style:none;padding:0;margin:4vh 0}
 #how li{font-size:clamp(19px,2.1vw,32px);font-weight:700;line-height:1.45;padding:1.3vh 0;border-top:1px solid var(--line)}
 .acts{display:flex;gap:16px;flex-wrap:wrap}
-.hint{color:var(--mute);margin-top:16px;font-size:clamp(15px,1.3vw,20px)}
 .acts .btn{font-size:clamp(18px,1.7vw,24px)}
 #demo{justify-self:center;display:grid;place-items:center;width:min(100%,56vh);aspect-ratio:1;background:var(--acc);border-radius:50%}
 .ph{width:31%;aspect-ratio:1/2;background:var(--ink);border-radius:14%/7%;padding:2.2%;position:relative}
@@ -153,9 +157,6 @@ svg.ch{display:block;width:100%;height:auto;overflow:visible}
 .chs button.on{border-color:var(--ink);background:var(--card);box-shadow:3px 3px 0 var(--acc)}.chs button:disabled{opacity:.22}
 .chs svg{width:70%!important;margin:0 auto}
 .full{width:calc(100% - 4px);flex:none}
-.lst{display:grid;border-top:1.5px solid var(--acc)}
-.lst button{display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border:0;border-bottom:1px solid var(--acc);text-align:left;font-weight:900;font-size:19px;padding:12px 2px;min-height:54px}
-.lst small{font-weight:500;font-size:14px;color:var(--deep);white-space:nowrap}.lst button:disabled{opacity:.4}
 .lr{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;touch-action:none}
 .lr button{border:0;border-radius:20px;background:var(--ink);touch-action:none;display:grid;place-items:center}
 .lr button.on{background:var(--acc)}.lr svg{width:38%;fill:#fff}
@@ -274,9 +275,9 @@ function music(dt,bpm){beatT-=dt;if(beatT>0)return;beatT+=30/bpm;if(beatT<0)beat
    大螢幕
    ══════════════════════════════════════ */
 const H={mode:'lobby',ps:[],code:'',played:0,run:null,sel:null};
-const live=p=>p.bot||p.on, active=()=>H.ps.filter(live), leader=()=>H.ps.find(p=>p.on&&p.id===H.lead)||H.ps.find(p=>!p.bot&&p.on);
+const live=p=>p.bot||p.on, active=()=>H.ps.filter(live);
 const send=(p,m)=>{if(p.conn?.open)try{p.conn.send(m)}catch{}};
-const view=(p,v)=>{p.v=v;send(p,{t:'v',v,me:{name:p.name,ch:p.ch,score:p.score,lead:p===leader()}})};
+const view=(p,v)=>{p.v=v;send(p,{t:'v',v,me:{name:p.name,ch:p.ch,score:p.score}})};
 const all=(f)=>H.ps.forEach(p=>view(p,typeof f==='function'?f(p):f));
 const save=()=>store.set('wlm-host',{code:H.code,played:H.played,ps:H.ps.filter(p=>!p.bot).map(({id,name,ch,score})=>({id,name,ch,score}))});
 const show=(...ids)=>['lobby','how','board','hud','res','bill','cd'].forEach(i=>$(i).hidden=!ids.includes(i));
@@ -321,8 +322,6 @@ function onMsg(c,m){
   if(!p)return;
   if(m.t==='cap'){p.motion=!!m.motion;return}
   if(m.t==='bye'){H.ps=H.ps.filter(q=>q!==p);save();refresh();return}
-  if(m.t==='lead'&&H.mode!=='play'){H.lead=p.id;toast(`換 ${p.name} 點菜`);return refresh()}
-  if(m.t==='cmd'&&p===leader())return cmd(m.c,m.a);
   if(m.t==='in'&&H.mode==='play'&&H.run?.ps.includes(p)&&!H.run.over)H.run.g.input?.(H.run,p,m);
 }
 function cmd(c,a){
@@ -340,21 +339,21 @@ function qr(){$('code').textContent=H.code;try{const q=qrcode(0,'M');q.addData(j
   $('url').textContent=(location.host||'')+location.pathname.replace(/index\.html$/,'')}
 function lobby(){scene('lobby');H.run=null;show('lobby');lobbyUI()}
 function lobbyUI(){
-  const n=active().length,l=leader();
-  $('lead').textContent=l?`${l.name} 負責點菜，用手機就能選。`:'掃碼入座，手機就是你的搖桿。';
+  const n=active().length;
+  $('lead').textContent=n?'等人到齊，就在這裡點一道。':'掃碼入座，手機就是你的搖桿。';
   $('rmbot').hidden=!H.ps.some(p=>p.bot);$('billb').hidden=!H.played;
   $('menu').innerHTML=`<header><h2>點餐單</h2><span>內用 ${n} 位</span></header>`+GAMES.map(g=>`<button data-g="${g.id}" ${okG(g)?'':'disabled'}><span><b>${g.name}</b><small>${g.desc}</small></span><i>${g.min} 人起</i><u></u></button>`).join('');
   $('crowd').className=H.ps.length>10?'many':'';$('crowd').innerHTML=H.ps.length?H.ps.map((p,i)=>`<div class="${live(p)?'':'off'}" style="--d:${-i*.37}s">${chs(p.ch)}<b>${esc(p.name)}</b><span class="num">${live(p)?p.score:'離線'}</span><button data-kick="${esc(p.id)}" aria-label="請 ${esc(p.name)} 離席">✕</button></div>`).join(''):'<p id="empty">座位都空著，吧台在看你。</p>';
-  all(p=>({k:'lobby',n,games:p===l?GAMES.map(g=>({id:g.id,name:g.name,min:g.min,ok:okG(g)})):null,who:l?.name,bill:H.played>0}));
+  all({k:'lobby',n});
 }
 const BOTN=['阿嬤','隔壁桌','老闆娘','外送員','路人甲','夜貓','房東','學長','小表弟','常客'];
 function addBot(){if(H.ps.length>=CFG.maxPlayers)return toast('這桌坐滿了');const used=taken(),all=CH.map((_,i)=>i).filter(i=>!used.includes(i)),free=all.some(i=>i<NC)?all.filter(i=>i<NC):all;const nm=BOTN.find(b=>!H.ps.some(p=>p.name===b))||'假人'+(H.ps.length+1);
   H.ps.push({id:'b'+Math.random(),bot:true,name:nm,ch:pick(free),score:0,sk:rnd(.7,1.15),motion:true});lobbyUI()}
 
 /* ── 說明 → 倒數 → 開玩 → 結果 ── */
-const howView=p=>({k:'how',name:H.sel.name,tip:H.sel.tip,lead:p===leader(),who:leader()?.name,need:H.sel.motion&&!p.motion});
+const howView=p=>({k:'how',name:H.sel.name,tip:H.sel.tip,need:H.sel.motion&&!p.motion});
 function how(g){scene('how');H.sel=g;show('how');sfx.tick();
-  $('how').innerHTML=`<div><h2>${seg(g.name)}</h2><ol>${g.rules.map(r=>`<li>${seg(r)}</li>`).join('')}</ol><div class="acts"><button class="btn" data-c="go">開始</button><button class="btn sub" data-c="home">換一道</button></div>${leader()?`<p class="hint">${esc(leader().name)} 的手機也能按開始。</p>`:''}</div><div id="demo" class="d-${g.demo[0]}"><div class="ph"><span>${g.demo[1]}</span></div></div>`;all(howView)}
+  $('how').innerHTML=`<div><h2>${seg(g.name)}</h2><ol>${g.rules.map(r=>`<li>${seg(r)}</li>`).join('')}</ol><div class="acts"><button class="btn" data-c="go">開始</button><button class="btn sub" data-c="home">換一道</button></div></div><div id="demo" class="d-${g.demo[0]}"><div class="ph"><span>${g.demo[1]}</span></div></div>`;all(howView)}
 function count(){
   const g=H.sel,ps=active();
   if(ps.length<g.min){toast('人不夠了，再等等');return lobby()}
@@ -373,9 +372,9 @@ function finish(rows,title){
     $('res').innerHTML=`<h2>${seg(title||(wn.length>3?`${wn.length} 個人並列第一`:wn.join('、')+' 贏了這道'))}</h2><div class="pod ${rows.length>10?'many':''}">${rows.map((o,i)=>`<div class="${o.pts===mx?'w1':''}">${chs(o.p.ch)}<div class="st num" style="--h:${8+22*o.pts/mx}vh;animation-delay:${Math.min(i*.07,.7)}s">+${o.pts}</div><span>${esc(o.p.name)}</span><small>${esc(o.note||'')}</small></div>`).join('')}</div><div class="acts"><button class="btn" data-c="home">再點一道</button><button class="btn sub" data-c="bill">結帳看名次</button></div>`;
     all(resView)});
 }
-const resView=p=>{const o=H.rows.find(o=>o.p===p);return{k:'res',pts:o?.pts,note:o?.note,rank:o?o.rank+1:0,lead:p===leader()}};
+const resView=p=>{const o=H.rows.find(o=>o.p===p);return{k:'res',pts:o?.pts,note:o?.note,rank:o?o.rank+1:0}};
 const ranked=()=>{const a=[...H.ps].sort((a,b)=>b.score-a.score);let k=0;return a.map((p,i)=>{if(i&&p.score!==a[i-1].score)k=i;return{p,rank:k+1}})};
-const billView=p=>({k:'bill',rank:ranked().find(o=>o.p===p)?.rank,n:H.ps.length,lead:p===leader()});
+const billView=p=>({k:'bill',rank:ranked().find(o=>o.p===p)?.rank,n:H.ps.length});
 function bill(){scene('bill');show('bill');sfx.win();const a=ranked(),d=new Date(),last=a[a.length-1];
   $('bill').innerHTML=`<div class="rc ${a.length>8?'many':''}"><h2>玩了沒？</h2><p>桌號 ${H.code||'----'} · 共 ${H.played} 道 · ${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</p><div class="rows">${a.map(o=>`<div><b class="num">${o.rank}</b>${chs(o.p.ch)}<span>${esc(o.p.name)}</span><b class="num">${o.p.score}</b></div>`).join('')}</div>${a.length>1&&last.p.score<a[0].p.score?`<div><span>本桌最強</span>${esc(a[0].p.name)}</div><div><span>負責倒垃圾</span>${esc(last.p.name)}</div>`:'<p>大家一樣厲害，垃圾一起倒。</p>'}</div><div class="acts"><button class="btn" data-c="home">繼續玩</button><button class="btn sub" data-c="reset">歸零重來</button></div>`;all(billView)}
 
@@ -524,7 +523,6 @@ M.id=store.get('wlm-id')||Math.random().toString(36).slice(2)+Date.now().toStrin
 const pv=$('pv'),tx=m=>{if(M.conn?.open)try{M.conn.send(m)}catch{}};
 const buzz=n=>navigator.vibrate?.(n);
 function startPhone(){$('phone').hidden=false;if(M.room)link();form();
-  pv.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)tx({t:'cmd',c:b.dataset.c,a:b.dataset.a});if(e.target.closest('[data-take]'))tx({t:'lead'})});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(M.room&&!M.conn?.open)link();wake()}});
   setInterval(()=>{if(!M.room)return;tx({t:'ping'});if(M.sat&&(!M.conn?.open||Date.now()-M.seen>9000)&&!M.linking)link()},3000)}
 const wake=()=>navigator.wakeLock?.request('screen').catch(()=>{});
@@ -577,14 +575,13 @@ function recv(m){
   if(m.t==='sig'){M.sig=m.s;$('phone').className=m.s==='stop'?'red':'';const e=$('sg');if(e)e.textContent={go:'搖！',warn:'他要睜眼了',stop:'別動'}[m.s];if(m.s==='stop')buzz(180)}
 }
 const plain=(t,s='')=>{M.v={k:'msg'};pv.innerHTML=`<div class="c">${M.me?chs(M.me.ch):''}<h2>${seg(t)}</h2><p>${esc(s)}</p></div>`};
-const lead=(a)=>a.map(([c,t,s])=>`<button class="btn full ${s?'sub':''}" data-c="${c}">${t}</button>`).join('');
 function draw(v){
   M.v=v;$('phone').className=v.red?'red':'';hi=false;shN=0;const k=v.k;
   if(k==='msg'){plain(v.t,v.s);M.v=v;return}
-  if(k==='lobby'){pv.innerHTML=(v.games?`<h2>今天玩哪道？</h2><p>現在由你點菜，選了就會出現在大螢幕。</p><div class="lst">${v.games.map(g=>`<button data-c="pick" data-a="${g.id}" ${g.ok?'':'disabled'}>${g.name}<small>${g.min} 人起</small></button>`).join('')}<button data-c="pick" data-a="rand">隨便，老闆決定</button></div>${v.bill?lead([['bill','結帳看名次',1]]):''}`:`<div class="c">${chs(M.me.ch)}<h2>坐好了</h2><p>等 ${esc(v.who||'大家')} 點菜。現在 ${v.n} 個人。</p></div><button class="btn full sub" data-take>換我點菜</button>`)+'<button class="lk" id="chg">改名字、換角色</button>';$('chg').onclick=()=>{M.taken=M.taken.filter(i=>i!==M.me.ch);form()};return}
-  if(k==='how'){pv.innerHTML=`<div class="c">${chs(M.me.ch)}<h2>${seg(v.name)}</h2><p>${v.need&&!M.motion?'':esc(v.tip)}</p>${v.need&&!M.motion?'<p>這道要感應晃動，先點一下開啟。</p><button class="btn" id="mo">開啟動作感應</button>':''}</div>`+(v.lead?lead([['go','開始'],['home','換一道',1]]):`<p style="text-align:center">等 ${esc(v.who||'')} 按開始</p><button class="btn full sub" data-take>換我點菜</button>`);if($('mo'))$('mo').onclick=()=>{motionOn();setTimeout(()=>{if(!M.motion&&$('mo'))toast('這支手機感應不到晃動')},1200)};return}
-  if(k==='res'){pv.innerHTML=`<div class="c">${chs(M.me.ch)}<h2>${v.pts==null?'這道你在旁邊看':`第 ${v.rank} 名，+${v.pts}`}</h2><p>${esc(v.note||'')}</p></div>`+(v.lead?lead([['home','再點一道'],['bill','結帳看名次',1]]):`<button class="btn full sub" data-take>換我點菜</button>`);return}
-  if(k==='bill'){pv.innerHTML=`<div class="c">${chs(M.me.ch)}<h2>總共第 ${v.rank} 名</h2><p>${v.rank===1?'今晚你最會玩。':v.rank===v.n?'垃圾袋在廚房。':'不上不下，很安全。'}</p></div>`+(v.lead?lead([['home','繼續玩'],['reset','歸零重來',1]]):`<button class="btn full sub" data-take>換我點菜</button>`);return}
+  if(k==='lobby'){pv.innerHTML=`<div class="c">${chs(M.me.ch)}<h2>坐好了</h2><p>現在 ${v.n} 個人，看大螢幕點菜。</p></div><button class="lk" id="chg">改名字、換角色</button>`;$('chg').onclick=()=>{M.taken=M.taken.filter(i=>i!==M.me.ch);form()};return}
+  if(k==='how'){pv.innerHTML=`<div class="c">${chs(M.me.ch)}<h2>${seg(v.name)}</h2><p>${v.need&&!M.motion?'':esc(v.tip)}</p>${v.need&&!M.motion?'<p>這道要感應晃動，先點一下開啟。</p><button class="btn" id="mo">開啟動作感應</button>':''}</div><p style="text-align:center">等大螢幕按開始</p>`;if($('mo'))$('mo').onclick=()=>{motionOn();setTimeout(()=>{if(!M.motion&&$('mo'))toast('這支手機感應不到晃動')},1200)};return}
+  if(k==='res'){pv.innerHTML=`<div class="c">${chs(M.me.ch)}<h2>${v.pts==null?'這道你在旁邊看':`第 ${v.rank} 名，+${v.pts}`}</h2><p>${esc(v.note||'')}</p></div>`;return}
+  if(k==='bill'){pv.innerHTML=`<div class="c">${chs(M.me.ch)}<h2>總共第 ${v.rank} 名</h2><p>${v.rank===1?'今晚你最會玩。':v.rank===v.n?'垃圾袋在廚房。':'不上不下，很安全。'}</p></div>`;return}
   if(k==='shake'){pv.innerHTML=M.motion?`<div class="c"><h2 id="sg" style="font-size:64px">搖！</h2><p>握緊，不要飛出去</p></div>`:`<h2 id="sg" style="text-align:center">搖！</h2><button class="tapb" id="tp">連點這裡跑</button>`;
    if($('tp'))$('tp').onpointerdown=()=>{const t=performance.now();if(t-lastS>85){lastS=t;tx({t:'in',k:'s',n:1})}};return}
   if(k==='lr'){pv.innerHTML=`<h2 id="pts" class="num" style="text-align:center">0 分</h2><div class="lr">${[-1,1].map(d=>`<button data-d="${d}" aria-label="${d<0?'左':'右'}"><svg viewBox="0 0 24 24"><path d="${d<0?'M18 3v18L3 12Z':'M6 3v18l15-9Z'}"/></svg></button>`).join('')}</div>`;
