@@ -169,6 +169,7 @@ svg.ch{display:block;width:100%;height:auto;overflow:visible}
 .tapb{flex:1;border:0;border-radius:24px;background:var(--ink);color:#fff;font-size:34px;font-weight:900;touch-action:none}
 .tapb:active{background:var(--deep)}
 .spud{width:110px}
+.mtr{width:100%;height:18px;background:var(--line);border-radius:9px;overflow:hidden}.mtr i{display:block;height:100%;width:0;background:var(--acc)}
 </style>
 </head>
 <body>
@@ -351,7 +352,7 @@ function addBot(){if(H.ps.length>=CFG.maxPlayers)return toast('這桌坐滿了')
   H.ps.push({id:'b'+Math.random(),bot:true,name:nm,ch:pick(free),score:0,sk:rnd(.7,1.15),motion:true});lobbyUI()}
 
 /* ── 說明 → 倒數 → 開玩 → 結果 ── */
-const howView=p=>({k:'how',name:H.sel.name,tip:H.sel.tip,need:H.sel.motion&&!p.motion});
+const howView=p=>({k:'how',name:H.sel.name,tip:H.sel.tip,need:!!H.sel.motion});
 function how(g){scene('how');H.sel=g;show('how');sfx.tick();
   $('how').innerHTML=`<div><h2>${seg(g.name)}</h2><ol>${g.rules.map(r=>`<li>${seg(r)}</li>`).join('')}</ol><div class="acts"><button class="btn" data-c="go">開始</button><button class="btn sub" data-c="home">換一道</button></div></div><div id="demo" class="d-${g.demo[0]}"><div class="ph"><span>${g.demo[1]}</span></div></div>`;all(howView)}
 function count(){
@@ -465,7 +466,7 @@ const GAMES=[
  input(r,p,m){if(r.end||m.q!==r.i||r.dn.has(p))return;if(m.k==='b'&&!r.st.has(p)){r.st.set(p,r.t);this.paint(r)}if(m.k==='t'){r.st.set(p,r.t);r.dn.set(p,clamp(+m.v||0,0,60));sfx.tick();this.paint(r)}},
  bot(r,p){if(r.end||r.dn.has(p))return;if(!r.st.has(p)){if(r.t-r.q0>1)this.input(r,p,{k:'b',q:r.i});p.aim=r.g0*rnd(.75,1.25)}else if(r.t-r.st.get(p)>p.aim)this.input(r,p,{k:'t',q:r.i,v:p.aim})},
  tick(r,dt){$('hudR').textContent='';if(!r.end){music(dt,r.bpm);
-   if(r.t-r.q0>r.g0*1.6+6||r.ps.every(p=>r.dn.has(p)||!live(p))){r.end=r.t;r.ps.forEach(p=>{const d=this.diff(r,p),t=r.dn.get(p);r.er.set(p,r.er.get(p)+d);view(p,{k:'msg',t:t==null?'沒收到你的飲料':d<.35?'神準':t>r.g0?`多搖 ${d.toFixed(1)} 秒`:`少搖 ${d.toFixed(1)} 秒`,s:t==null?'下一張單記得搖':`你搖了 ${t.toFixed(1)} 秒，要的是 ${r.g0} 秒`})});sfx.ok();this.paint(r)}}
+   if(r.t-r.q0>r.g0*1.5+9||r.ps.every(p=>r.dn.has(p)||!live(p))){r.end=r.t;r.ps.forEach(p=>{const d=this.diff(r,p),t=r.dn.get(p);r.er.set(p,r.er.get(p)+d);view(p,{k:'msg',t:t==null?'沒收到你的飲料':d<.35?'神準':t>r.g0?`多搖 ${d.toFixed(1)} 秒`:`少搖 ${d.toFixed(1)} 秒`,s:t==null?'下一張單記得搖':`你搖了 ${t.toFixed(1)} 秒，要的是 ${r.g0} 秒`})});sfx.ok();this.paint(r)}}
   else if(r.t-r.end>5)this.next(r)}
 },
 {id:'hot',name:'燙手地瓜',desc:'講一個答案就丟出去，別在你手上爆',min:2,board:true,tip:'地瓜在你手上時，講出答案再丟',demo:['tap','丟！'],
@@ -554,17 +555,28 @@ function form(){
 }
 /* 晃動感應：iPhone 要在點按時問一次 */
 function motionOn(){if(M.mo)return;const on=()=>{M.mo=true;addEventListener('devicemotion',onMo)};const D=self.DeviceMotionEvent;if(!D)return;
-  if(D.requestPermission)D.requestPermission().then(s=>s==='granted'&&on()).catch(()=>{});else on()}
-let hi=false,lastS=0,shN=0,dtx=0;
-function onMo(e){const a=e.acceleration,g=e.accelerationIncludingGravity;let v;
-  if(a&&a.x!=null)v=Math.hypot(a.x,a.y,a.z);else if(g&&g.x!=null)v=Math.abs(Math.hypot(g.x,g.y,g.z)-9.81);else return;
-  if(!M.motion){M.motion=true;tx({t:'cap',motion:true});if(M.v?.k==='shake'||M.v?.k==='how'||M.v?.k==='mix'&&!$('hd')?.textContent.includes('⋯'))draw(M.v)}
-  const k=M.v?.k,t=performance.now();
-  if(k==='shake'){if(!hi&&v>9&&t-lastS>95){hi=true;lastS=t;shN++}else if(hi&&v<5)hi=false;if(t-dtx>110&&shN){tx({t:'in',k:'s',n:shN});shN=0;dtx=t}}
-  if(k==='mix'&&M.v){let x=M.mix??={n:0,t0:0,tl:0,up:false,done:false};if(x.done)return;
-    if(!x.up&&v>7){x.up=true;if(x.n&&t-x.tl>900)x.n=0;if(!x.n)x.t0=t;x.tl=t;if(++x.n===3){tx({t:'in',k:'b',q:M.v.q});if($('mx'))$('mx').textContent='搖搖搖'}}else if(x.up&&v<4)x.up=false}}
-// 停手 0.8 秒就算交單，時間只算到最後一下
-setInterval(()=>{const x=M.mix;if(M.v?.k==='mix'&&x&&!x.done&&x.n>=3&&performance.now()-x.tl>800){x.done=true;tx({t:'in',k:'t',q:M.v.q,v:(x.tl-x.t0)/1000});if($('mx'))$('mx').textContent='交單了';buzz(40)}},100);
+  if(D.requestPermission)D.requestPermission().then(s=>{M.deny=s!=='granted';if(!M.deny)on();else if(M.v?.k==='how')draw(M.v)}).catch(()=>{});else on()}
+/* 晃動強度（m/s²，已扣掉重力）。有些手機的 acceleration 是空的或永遠是 0，就自己從含重力的值算 */
+let lin=false,gv=null,lastE=0,env=0;
+function shakeOf(e){const a=e.acceleration,g=e.accelerationIncludingGravity,v=a&&a.x!=null?Math.hypot(a.x,a.y,a.z):0;if(v>.05)lin=true;
+  if(lin)return v;if(!g||g.x==null||Math.hypot(g.x,g.y,g.z)<1)return null;
+  gv??=[g.x,g.y,g.z];const w=Math.hypot(g.x-gv[0],g.y-gv[1],g.z-gv[2]);gv=[gv[0]+(g.x-gv[0])*.06,gv[1]+(g.y-gv[1])*.06,gv[2]+(g.z-gv[2])*.06];return w}
+let hi=false,lastS=0,shN=0,dtx=0,top1=0;
+const SHAKE=2.5; // 多大的晃動算「有在搖」，數字越小越靈敏
+function onMo(e){const v=shakeOf(e);if(v==null)return;const k=M.v?.k,t=performance.now();
+  env=Math.max(v,env*Math.exp(-Math.min(200,t-lastE)/130));lastE=t;
+  if(!M.motion){M.motion=true;tx({t:'cap',motion:true});if(k==='shake'||k==='how'||k==='mix'&&!M.mix?.hold)draw(M.v)}
+  if(k==='how'){const b=$('mt');if(b){b.style.width=Math.min(100,env*7)+'%';if(env>SHAKE&&v>SHAKE)M.okT=(M.okT||0)+1;if(M.okT>15)$('mtx').textContent='感應正常，等大螢幕按開始'}}
+  if(k==='shake'){if(!hi&&v>6.5&&t-lastS>95){hi=true;top1=v;lastS=t;shN++}else if(hi){top1=Math.max(top1,v);if(v<top1*.6)hi=false}if(t-dtx>110&&shN){tx({t:'in',k:'s',n:shN});shN=0;dtx=t}}
+  if(k==='mix')mixMo(v,t)}
+// 手搖飲：持續晃 0.35 秒算開始，停手 0.7 秒算交單；時間從第一下算到最後一下
+function mixMo(v,t){const x=M.mix;if(!x||x.done||x.hold)return;
+  if(v>SHAKE){if(!x.on&&t-x.tl>400)x.t0=t;x.tl=t}
+  if(!x.on&&x.t0&&x.tl-x.t0>350){x.on=true;tx({t:'in',k:'b',q:M.v.q});if($('mx'))$('mx').textContent='搖搖搖';if($('hd'))$('hd').hidden=true}}
+function mixEnd(sec){const x=M.mix;x.done=true;tx({t:'in',k:'t',q:M.v.q,v:sec});if($('mx'))$('mx').textContent='交單了';if($('hd'))$('hd').hidden=true;buzz(40)}
+setInterval(()=>{const x=M.mix;if(M.v?.k!=='mix'||!x||x.done||x.hold)return;const t=performance.now();
+  if(x.on&&t-x.tl>700)mixEnd((x.tl-x.t0)/1000);
+  else if(!x.on&&t-x.at>3500&&$('hd')?.hidden){$('hd').hidden=false;$('mx').textContent='搖沒反應？改按住下面'}},100);
 function recv(m){
   if(m.t==='hi'){M.taken=m.taken;if($('sit'))M.mark()}
   if(m.t==='no'){if(m.taken)M.taken=m.taken;M.want=false;if(!$('sit'))form();else if(m.taken)M.mark();err(m.why)}
@@ -579,7 +591,8 @@ function draw(v){
   M.v=v;$('phone').className=v.red?'red':'';hi=false;shN=0;const k=v.k;
   if(k==='msg'){plain(v.t,v.s);M.v=v;return}
   if(k==='lobby'){pv.innerHTML=`<div class="c">${chs(M.me.ch)}<h2>坐好了</h2><p>現在 ${v.n} 個人，看大螢幕點菜。</p></div><button class="lk" id="chg">改名字、換角色</button>`;$('chg').onclick=()=>{M.taken=M.taken.filter(i=>i!==M.me.ch);form()};return}
-  if(k==='how'){pv.innerHTML=`<div class="c">${chs(M.me.ch)}<h2>${seg(v.name)}</h2><p>${v.need&&!M.motion?'':esc(v.tip)}</p>${v.need&&!M.motion?'<p>這道要感應晃動，先點一下開啟。</p><button class="btn" id="mo">開啟動作感應</button>':''}</div><p style="text-align:center">等大螢幕按開始</p>`;if($('mo'))$('mo').onclick=()=>{motionOn();setTimeout(()=>{if(!M.motion&&$('mo'))toast('這支手機感應不到晃動')},1200)};return}
+  if(k==='how'){M.okT=0;const ask=v.need&&!M.motion;pv.innerHTML=`<div class="c" style="width:100%">${chs(M.me.ch)}<h2>${seg(v.name)}</h2><p>${esc(v.tip)}</p>${!v.need?'':ask?`<p>${M.deny?'手機擋下了動作感應。沒關係，玩的時候改用按的。想開的話，關掉這個分頁重新掃碼，跳出詢問時按「允許」。':'先點一下，打開晃動感應。'}</p>${M.deny?'':'<button class="btn" id="mo">開啟動作感應</button>'}`:'<div class="mtr"><i id="mt"></i></div>'}</div><p id="mtx" style="text-align:center">${v.need&&!ask?'搖搖看，上面的橫條會動':'等大螢幕按開始'}</p>`;
+   if($('mo'))$('mo').onclick=()=>{motionOn();setTimeout(()=>{if(!M.motion&&$('mo'))toast('這支手機感應不到晃動，玩的時候改用按的')},1500)};return}
   if(k==='res'){pv.innerHTML=`<div class="c">${chs(M.me.ch)}<h2>${v.pts==null?'這道你在旁邊看':`第 ${v.rank} 名，+${v.pts}`}</h2><p>${esc(v.note||'')}</p></div>`;return}
   if(k==='bill'){pv.innerHTML=`<div class="c">${chs(M.me.ch)}<h2>總共第 ${v.rank} 名</h2><p>${v.rank===1?'今晚你最會玩。':v.rank===v.n?'垃圾袋在廚房。':'不上不下，很安全。'}</p></div>`;return}
   if(k==='shake'){pv.innerHTML=M.motion?`<div class="c"><h2 id="sg" style="font-size:64px">搖！</h2><p>握緊，不要飛出去</p></div>`:`<h2 id="sg" style="text-align:center">搖！</h2><button class="tapb" id="tp">連點這裡跑</button>`;
@@ -590,8 +603,10 @@ function draw(v){
    box.onpointerup=box.onpointercancel=e=>{on.delete(e.pointerId);up()};bs.forEach(b=>b.addEventListener('pointerdown',e=>{try{box.setPointerCapture(e.pointerId)}catch{}}));return}
   if(k==='pick'){const o=v.ppl||v.o.map((n,i)=>({n,i}));pv.innerHTML=`<h2 style="font-size:24px">${seg(v.t)}</h2><div class="pk ${o.length>5?'two':''} ${o.length>12?'many':''}">${o.map(x=>`<button data-i="${x.i}">${x.c!=null?chs(x.c):''}<span>${esc(x.n)}</span></button>`).join('')}</div>`;
    const g=pv.querySelector('.pk');g.onclick=e=>{const b=e.target.closest('button');if(!b||g.classList.contains('done'))return;g.classList.add('done');b.className='on';buzz(20);tx({t:'in',k:'a',i:+b.dataset.i,q:v.q})};return}
-  if(k==='mix'){M.mix=null;pv.innerHTML=`<h2 style="text-align:center;font-size:52px">搖 ${v.s} 秒</h2>`+(M.motion?'<div class="c"><h2 id="mx">開始搖</h2><p>心裡數，覺得到了就停下來</p></div>':'<p style="text-align:center">這支手機感應不到晃動，改用按住。</p><button class="tapb" id="hd">按住，到了放開</button>');
-   const b=$('hd');if(b){let t0=0;b.onpointerdown=e=>{if(t0)return;t0=performance.now();try{b.setPointerCapture(e.pointerId)}catch{}b.textContent='按住⋯';tx({t:'in',k:'b',q:v.q})};b.onpointerup=b.onpointercancel=()=>{if(!t0||b.disabled)return;b.disabled=true;b.textContent='交單了';tx({t:'in',k:'t',q:v.q,v:(performance.now()-t0)/1000})}}return}
+  if(k==='mix'){const x=M.mix={at:performance.now(),t0:0,tl:0,on:false,done:false,hold:0};env=0;
+   pv.innerHTML=`<h2 style="text-align:center;font-size:52px">搖 ${v.s} 秒</h2><div class="c"><h2 id="mx">${M.motion?'開始搖':'按住下面的按鈕'}</h2><p>心裡數，覺得到了就${M.motion?'停下來':'放開'}</p></div><button class="tapb" id="hd" ${M.motion?'hidden':''}>按住，到了放開</button>`;
+   const b=$('hd');b.onpointerdown=e=>{if(x.on||x.done||x.hold)return;x.hold=performance.now();try{b.setPointerCapture(e.pointerId)}catch{}b.textContent='按住⋯';tx({t:'in',k:'b',q:v.q})};
+   b.onpointerup=b.onpointercancel=()=>{if(x.hold&&!x.done)mixEnd((performance.now()-x.hold)/1000)};return}
   if(k==='hot'){$('phone').className=v.me?'red':'';pv.innerHTML=v.me?`<h2 style="text-align:center">${seg('講一個'+v.t)}</h2><button class="tapb" id="ps">講完了<br>丟出去</button>`:`<div class="c">${SPUD}<h2>${seg('地瓜在 '+v.who+' 手上')}</h2><p>題目是「${esc(v.t)}」，先想一個。</p></div>`;if(v.me){buzz([80,50,80]);$('ps').onclick=()=>tx({t:'in',k:'pass'})}return}
 }
 document.addEventListener('contextmenu',e=>{if(!$('phone').hidden)e.preventDefault()});
